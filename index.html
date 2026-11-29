@@ -88,11 +88,18 @@ h1 { font-family: var(--font-display); font-weight: 400; font-size: 1.9rem; marg
 .list { display: flex; flex-direction: column; gap: 8px; }
 .sl { margin: 0; padding: 0 12px 10px 12px; margin-top: -10px; }
 .sl summary { cursor: pointer; font-weight: 800; padding: 2px 0 2px 0; margin-inline-start: 52px; font-size: .95rem; color: #c23b00; }
-.slh { margin-top: 8px; border-top: 1px dashed var(--line); padding-top: 6px; }
-.slh summary { cursor: pointer; font-size: .85rem; color: var(--muted, #555); margin-inline-start: 0; padding: 2px 0; }
-.slhd { margin: 6px 0; font-size: .85rem; }
-.slhd ol { margin: 2px 0 0; padding-inline-start: 22px; }
 .slrow { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.slamt { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; direction: ltr; font-variant-numeric: tabular-nums; font-weight: 700; }
+.slbuy { flex: none; width: 62px; text-align: center; padding-inline: 0 !important; font: inherit; font-size: .78rem; padding: 3px 9px; border-radius: 99px; border: 1.5px solid var(--line); background: var(--surface); color: var(--muted, #555); cursor: pointer; touch-action: manipulation; }
+.slbuy[aria-pressed="true"] { background: #1b7f3b; border-color: #1b7f3b; color: #fff; font-weight: 700; }
+.sl-in.bought { text-decoration: line-through; color: var(--muted, #888); }
+.slarr { display: inline-flex; flex-direction: column; gap: 1px; }
+.slarr button { width: 22px; height: 15px; padding: 0; line-height: 1; font-size: .6rem; border: 1px solid var(--line); background: var(--surface); border-radius: 4px; color: var(--muted, #555); cursor: pointer; touch-action: manipulation; user-select: none; }
+.slfoot { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); }
+.slbal { font-weight: 800; font-size: calc(1em + 1px); }
+.slbal.ok { color: #1b7f3b; }
+.slbal.over { color: #c0141c; }
+.slsum { font-size: .8rem; color: var(--muted, #555); margin-top: 2px; }
 .slrow b { min-width: 1.4em; color: var(--muted); }
 .slrow input { flex: 1; min-width: 0; font: inherit; padding: 8px 4px; border: 0; border-bottom: 1.5px solid var(--line); background: transparent; border-radius: 0; }
 .slrow input:focus { outline: none; border-bottom-color: var(--accent, #2f6f4e); }
@@ -712,25 +719,67 @@ h1 { font-family: var(--font-display); font-weight: 400; font-size: 1.9rem; marg
   // לכל יום רשימה משלו (מסמך _sl_YYYY-MM-DD). ימים קודמים נשמרים וניתן לחזור אליהם דרך הניווט בין הימים.
   var SL_P = '_sl_', SL_N = 5;
   try { var slLocal = JSON.parse(localStorage.getItem('chores.sibusLists') || '{}'); if (slLocal && typeof slLocal === 'object') st.sls = slLocal; } catch (e) {}
+  var SL_BUDGET = 53;   // יתרת פתיחה לסיבוס (₪)
+  try { var slmLocal = JSON.parse(localStorage.getItem('chores.sibusAmts') || '{}'); if (slmLocal && typeof slmLocal === 'object') st.slm = slmLocal; } catch (e) {}
+  st.slm = st.slm || {};
+  try { var slbLocal = JSON.parse(localStorage.getItem('chores.sibusBought') || '{}'); if (slbLocal && typeof slbLocal === 'object') st.slb = slbLocal; } catch (e) {}
+  st.slb = st.slb || {};
+  function slFmt(c) { return (c / 100).toFixed(2); }
+  function slBalHtml(cents) {
+    var sum = cents.reduce(function (x, y) { return x + y; }, 0), rem = SL_BUDGET * 100 - sum, ok = rem >= 0;
+    return '<div class="slbal ' + (ok ? 'ok' : 'over') + '">יתרה: <span class="slbv">' + (rem < 0 ? '-' : '') + slFmt(Math.abs(rem)) + '</span> ₪</div><div class="slsum">סה"כ בשורות: ' + slFmt(sum) + ' מתוך ' + slFmt(SL_BUDGET * 100) + ' ₪</div>';
+  }
   function slHtml(isOpen, dk) {
-    var a = st.sls[dk] || [], n = a.filter(function (x) { return x && x.trim(); }).length, h = '';
-    for (var i = 0; i < SL_N; i++) h += '<label class="slrow"><b>' + (i + 1) + '.</b><input class="sl-in" type="text" maxlength="60" value="' + esc(a[i] || '') + '" aria-label="פריט ' + (i + 1) + ' לקנייה"></label>';
-    var hist = Object.keys(st.sls).filter(function (d) { return d !== dk && (st.sls[d] || []).some(function (x) { return x && x.trim(); }); }).sort().reverse();
-    var hh = hist.length ? '<details class="slh"><summary>רשימות קודמות (' + hist.length + ')</summary>' + hist.map(function (d) {
-      var dd = dateFromKey(d);
-      return '<div class="slhd"><b>יום ' + DAYS[dd.getDay()] + "' " + pad(dd.getDate()) + '/' + pad(dd.getMonth() + 1) + '/' + dd.getFullYear() + '</b><ol>' + st.sls[d].filter(function (x) { return x && x.trim(); }).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol></div>';
-    }).join('') + '</details>' : '';
-    return '<details class="sl" id="sl" data-date="' + dk + '"' + (isOpen ? ' open' : '') + '><summary>צריך לקנות' + (n ? ' (' + n + ')' : '') + ':</summary>' + h + hh + '</details>';
+    var a = st.sls[dk] || [], m = st.slm[dk] || [], bg = st.slb[dk] || [], n = a.filter(function (x) { return x && x.trim(); }).length, h = '', cents = [];
+    for (var i = 0; i < SL_N; i++) {
+      var c = Math.max(0, Math.round((Number(m[i]) || 0) * 100)); cents.push(c);
+      h += '<div class="slrow"><b>' + (i + 1) + '.</b><input class="sl-in' + (bg[i] ? ' bought' : '') + '" type="text" maxlength="60" value="' + esc(a[i] || '') + '" aria-label="פריט ' + (i + 1) + ' לקנייה"><button type="button" class="slbuy" data-slb aria-pressed="' + (bg[i] ? 'true' : 'false') + '">קניתי</button>' +
+        '<span class="slamt" data-c="' + c + '"><span class="slv">' + slFmt(c) + '</span> ₪<span class="slarr"><button type="button" class="slup" data-sld="1" aria-label="הוסף אגורה">▲</button><button type="button" class="sldn" data-sld="-1" aria-label="הפחת אגורה">▼</button></span></span></div>';
+    }
+    return '<details class="sl" id="sl" data-date="' + dk + '"' + (isOpen ? ' open' : '') + '><summary>צריך לקנות' + (n ? ' (' + n + ')' : '') + ':</summary>' + h + '<div class="slfoot" id="slfoot">' + slBalHtml(cents) + '</div></details>';
+  }
+  var slTimer = null;
+  function slCollect() {
+    var box = document.getElementById('sl'); if (!box) return null;
+    return { dk: box.dataset.date, v: Array.prototype.map.call(box.querySelectorAll('.sl-in'), function (i) { return i.value.trim(); }),
+             c: Array.prototype.map.call(box.querySelectorAll('.slamt'), function (e) { return Number(e.dataset.c) || 0; }),
+             b: Array.prototype.map.call(box.querySelectorAll('.slbuy'), function (e) { return e.getAttribute('aria-pressed') === 'true'; }) };
   }
   function slSave() {
-    var box = document.getElementById('sl'); if (!box) return; var dk = box.dataset.date;
-    var v = Array.prototype.map.call(box.querySelectorAll('.sl-in'), function (i) { return i.value.trim(); });
-    st.sls[dk] = v;
-    try { localStorage.setItem('chores.sibusLists', JSON.stringify(st.sls)); } catch (e) {}
-    if (db) return track(db.collection('done').doc(SL_P + dk).set({ items: v, date: dk, ts: Date.now() }).catch(function (e) { writeFail(e); }));
+    var x = slCollect(); if (!x) return;
+    st.sls[x.dk] = x.v; st.slm[x.dk] = x.c.map(function (c) { return c / 100; }); st.slb[x.dk] = x.b;
+    try { localStorage.setItem('chores.sibusLists', JSON.stringify(st.sls)); localStorage.setItem('chores.sibusAmts', JSON.stringify(st.slm)); localStorage.setItem('chores.sibusBought', JSON.stringify(st.slb)); } catch (e) {}
+    if (db) return track(db.collection('done').doc(SL_P + x.dk).set({ items: x.v, amts: st.slm[x.dk], bought: x.b, date: x.dk, ts: Date.now() }).catch(function (e) { writeFail(e); }));
   }
+  // שינוי סכום בשורה: כל לחיצה = אגורה אחת; אחרי 99 אגורות עוברים לשקל הבא (חישוב באגורות שלמות)
+  function slStep(btn, d) {
+    var box = btn.closest('.slamt'); if (!box) return;
+    var c = Math.max(0, (Number(box.dataset.c) || 0) + d); box.dataset.c = c; box.querySelector('.slv').textContent = slFmt(c);
+    var x = slCollect(); document.getElementById('slfoot').innerHTML = slBalHtml(x.c);
+    clearTimeout(slTimer); slTimer = setTimeout(slSave, 500);
+  }
+  document.addEventListener('click', function (e) {
+    var bb = e.target.closest && e.target.closest('[data-slb]'); if (!bb) return;
+    var on = bb.getAttribute('aria-pressed') !== 'true'; bb.setAttribute('aria-pressed', on ? 'true' : 'false');
+    var inp = bb.parentNode.querySelector('.sl-in'); if (inp) inp.classList.toggle('bought', on);
+    slSave();
+  });
+  (function () {
+    var hold = null, rep = null;
+    function stop() { clearTimeout(hold); clearInterval(rep); hold = rep = null; }
+    document.addEventListener('pointerdown', function (e) {
+      var b = e.target.closest && e.target.closest('[data-sld]'); if (!b) return;
+      e.preventDefault(); var d = Number(b.dataset.sld); b._fired = true; slStep(b, d);
+      hold = setTimeout(function () { rep = setInterval(function () { slStep(b, d); }, 70); }, 450);
+    });
+    ['pointerup', 'pointercancel', 'pointerleave', 'dragend'].forEach(function (t) { document.addEventListener(t, stop, true); });
+    document.addEventListener('click', function (e) {   // מקלדת: click בלי pointerdown
+      var b = e.target.closest && e.target.closest('[data-sld]'); if (!b) return;
+      if (b._fired) { b._fired = false; return; } slStep(b, Number(b.dataset.sld));
+    });
+  })();
   function mapSnap(snap) {
-    var m = {}; snap.docs.forEach(function (d) { if (d.id.indexOf(SL_P) === 0) { st.sls[d.id.slice(SL_P.length)] = (d.data().items || []).slice(0, SL_N); } else if (d.id !== '_sibusList') m[d.id] = d.data(); }); return m;
+    var m = {}; snap.docs.forEach(function (d) { if (d.id.indexOf(SL_P) === 0) { st.sls[d.id.slice(SL_P.length)] = (d.data().items || []).slice(0, SL_N); st.slm[d.id.slice(SL_P.length)] = (d.data().amts || []).slice(0, SL_N); st.slb[d.id.slice(SL_P.length)] = (d.data().bought || []).slice(0, SL_N); } else if (d.id !== '_sibusList') m[d.id] = d.data(); }); return m;
   }
 
   // ---------- actions ----------
