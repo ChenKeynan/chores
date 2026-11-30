@@ -735,7 +735,7 @@ h1 { font-family: var(--font-display); font-weight: 400; font-size: 1.9rem; marg
     for (var i = 0; i < SL_N; i++) {
       var c = Math.max(0, Math.round((Number(m[i]) || 0) * 100)); cents.push(c);
       h += '<div class="slrow"><b>' + (i + 1) + '.</b><input class="sl-in' + (bg[i] ? ' bought' : '') + '" type="text" maxlength="60" value="' + esc(a[i] || '') + '" aria-label="פריט ' + (i + 1) + ' לקנייה"><button type="button" class="slbuy" data-slb aria-pressed="' + (bg[i] ? 'true' : 'false') + '">קניתי</button>' +
-        '<span class="slamt" data-c="' + c + '"><span class="slnum" dir="ltr"><span class="slv">' + slFmt(c) + '</span><span class="slcur">₪</span></span><span class="slarr"><button type="button" class="slup" data-sld="1" aria-label="הוסף אגורה">▲</button><button type="button" class="sldn" data-sld="-1" aria-label="הפחת אגורה">▼</button></span></span></div>';
+        '<span class="slamt" data-c="' + c + '"><span class="slnum" dir="ltr"><span class="slcur">₪</span><span class="slv">' + slFmt(c) + '</span></span><span class="slarr"><button type="button" class="slup" data-sld="1" aria-label="הוסף אגורה">▲</button><button type="button" class="sldn" data-sld="-1" aria-label="הפחת אגורה">▼</button></span></span></div>';
     }
     return '<details class="sl" id="sl" data-date="' + dk + '"' + ((st.slo[dk] !== undefined ? st.slo[dk] : isOpen) ? ' open' : '') + '><summary>צריך לקנות' + (n ? ' (' + n + ')' : '') + ':</summary>' + h + '<div class="slfoot" id="slfoot">' + slBalHtml(cents) + '</div></details>';
   }
