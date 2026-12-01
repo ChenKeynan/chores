@@ -440,7 +440,9 @@ h1 { font-family: var(--font-display); font-weight: 400; font-size: 1.9rem; marg
     { id: 'urn', name: 'מילוי וחיבור מיחם', who: ['חן', 'ענבר', 'יעקב', 'עדן', 'אור'], slots: 1, days: [5] },
     { id: 'shabbatAm', name: 'עריכת שולחן והכנת ארוחת שבת בבוקר', who: ['ענבר', 'עדן'], slots: 1, days: [6] },
     // שטיפת מרפסת: ראשון הראשון בכל חודש, מתחלקת בין כולם לפי הסדר (מתחיל בחן ב-6/12/2026). נוספה בסוף הרשימה כדי לא להזיז את הסבבים של שאר המטלות.
-    { id: 'balcony', name: 'שטיפת מרפסת', who: ALL, slots: 1, days: [0], monthly: true, fixed: true, anchor: { date: '2026-12-06', who: 'חן' } }
+    { id: 'balcony', name: 'שטיפת מרפסת', who: ALL, slots: 1, days: [0], monthly: true, fixed: true, anchor: { date: '2026-12-06', who: 'חן' } },
+    // ימי רביעי בלבד, לעדן בלבד. נוספה בסוף הרשימה כדי לא להזיז את הסבבים של שאר המטלות.
+    { id: 'bedsEden', name: 'החלפת מצעים לעדן ויעקב, תולי ודרדור', who: ['עדן'], slots: 1, days: [3] }
   ];
   // סדר קבוע בכל המטלות: חן, ענבר, אור, יעקב, עדן
   TASKS.forEach(function (t) { var so = function (a, b) { return NAMES.indexOf(a) - NAMES.indexOf(b); }; t.who = t.who.slice().sort(so); if (t.whoOld) t.whoOld = t.whoOld.slice().sort(so); });
@@ -451,7 +453,7 @@ h1 { font-family: var(--font-display); font-weight: 400; font-size: 1.9rem; marg
   var COOK = TASKS.filter(function (t) { return t.id === 'cook'; })[0];
   var LEVELS = {
     light: ['sibus', 'trash', 'wash1', 'wash2', 'binBath', 'binParents', 'urn'],
-    mid: ['shabbatAm', 'unload', 'hang1', 'hang2', 'fold1', 'fold2', 'sheets', 'table'],
+    mid: ['shabbatAm', 'unload', 'hang1', 'hang2', 'fold1', 'fold2', 'sheets', 'table', 'bedsEden'],
     hard: ['dishes', 'room1', 'room2', 'floor', 'stove', 'cook', 'bring', 'back', 'cleanBath', 'cleanParents', 'shop', 'balcony']
   };
   // זמן משוער בדקות לכל ביצוע (1 עד 60). אפשר לשנות כאן.
@@ -460,7 +462,7 @@ h1 { font-family: var(--font-display); font-weight: 400; font-size: 1.9rem; marg
     wash1: 10, wash2: 10, hang1: 15, hang2: 15, fold1: 20, fold2: 20,
     floor: 45, room1: 35, room2: 35, binBath: 3, binParents: 5, stove: 15,
     cleanBath: 35, cleanParents: 45, sheets: 15, cook: 180, bring: 120, back: 120,
-    table: 20, urn: 5, shabbatAm: 25, balcony: 30
+    table: 20, urn: 5, shabbatAm: 25, balcony: 30, bedsEden: 20
   };
   function durClass(m) { return m <= 15 ? 'g' : m <= 30 ? 'o' : 'r'; }
   function durBlock(t, dow) {
