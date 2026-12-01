@@ -101,9 +101,9 @@ h1 { font-family: var(--font-display); font-weight: 400; font-size: 1.9rem; marg
 .slbal.ok { color: #1b7f3b; }
 .slbal.over { color: #c0141c; }
 .slbv { display: inline-block; direction: ltr; unicode-bidi: isolate; }
-.slfoot { animation: slblink 1.2s ease-in-out infinite; }
+.slbal { animation: slblink 1.2s ease-in-out infinite; }
 @keyframes slblink { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
-@media (prefers-reduced-motion: reduce) { .slfoot { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .slbal { animation: none; } }
 .slsum { font-size: .8rem; color: var(--muted, #555); margin-top: 2px; }
 .slrow b { min-width: 1.4em; color: var(--muted); }
 .slrow input { flex: 1; min-width: 0; font: inherit; padding: 8px 4px; border: 0; border-bottom: 1.5px solid var(--line); background: transparent; border-radius: 0; }
