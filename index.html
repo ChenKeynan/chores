@@ -100,6 +100,10 @@ h1 { font-family: var(--font-display); font-weight: 400; font-size: 1.9rem; marg
 .slbal { font-weight: 800; font-size: calc(1em + 1px); }
 .slbal.ok { color: #1b7f3b; }
 .slbal.over { color: #c0141c; }
+.slbv { display: inline-block; direction: ltr; unicode-bidi: isolate; }
+.slfoot { animation: slblink 1.2s ease-in-out infinite; }
+@keyframes slblink { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .slfoot { animation: none; } }
 .slsum { font-size: .8rem; color: var(--muted, #555); margin-top: 2px; }
 .slrow b { min-width: 1.4em; color: var(--muted); }
 .slrow input { flex: 1; min-width: 0; font: inherit; padding: 8px 4px; border: 0; border-bottom: 1.5px solid var(--line); background: transparent; border-radius: 0; }
@@ -425,7 +429,7 @@ h1 { font-family: var(--font-display); font-weight: 400; font-size: 1.9rem; marg
     { id: 'binParents', name: 'פינוי פח מקלחת הורים + פח שירותי אורחים', who: ['ענבר', 'חן'], slots: 1, days: [1, 4] },
     { id: 'stove', name: 'ניקיון כיריים', who: ALL, slots: 1, days: [5] },
     { id: 'cleanBath', name: 'ניקוי אמבטיה', who: ['עדן', 'יעקב', 'אור'], slots: 1, days: [2], every: 2, phase: 0 },
-    { id: 'cleanParents', name: 'ניקוי מקלחת הורים + שירותי אורחים', who: ['חן', 'ענבר', 'אור'], slots: 1, days: [2], every: 2, phase: 0 },
+    { id: 'cleanParents', name: 'ניקוי מקלחת הורים + שירותי אורחים', who: ['חן', 'ענבר'], slots: 1, days: [2], every: 2, phase: 0 },
     { id: 'sheets', name: 'החלפת מצעים חדר הורים', who: ['חן', 'ענבר'], slots: 1, days: [0] },
     { id: 'cook', name: 'בישולים לשבת', who: ['חן', 'ענבר', 'יעקב', 'עדן'], slots: 1, days: [5], anchor: { date: '2026-11-13', who: 'חן' } },
     { id: 'bring', name: 'הבאת סבתא בתיה', who: ['חן', 'ענבר', 'אור'], slots: 1, days: [5], every: 2, phase: 1, noCook: true, anchor: { date: '2026-11-13', who: 'ענבר' } },
@@ -728,7 +732,7 @@ h1 { font-family: var(--font-display); font-weight: 400; font-size: 1.9rem; marg
   function slFmt(c) { return (c / 100).toFixed(2); }
   function slBalHtml(cents) {
     var sum = cents.reduce(function (x, y) { return x + y; }, 0), rem = SL_BUDGET * 100 - sum, ok = rem >= 0;
-    return '<div class="slbal ' + (ok ? 'ok' : 'over') + '">יתרה: <span class="slbv">' + (rem < 0 ? '-' : '') + slFmt(Math.abs(rem)) + '</span> ₪</div><div class="slsum">סה"כ בשורות: ' + slFmt(sum) + ' מתוך ' + slFmt(SL_BUDGET * 100) + ' ₪</div>';
+    return '<div class="slbal ' + (ok ? 'ok' : 'over') + '">יתרה: <span class="slbv" dir="ltr">' + (rem < 0 ? '-' : '') + slFmt(Math.abs(rem)) + '</span> ₪</div><div class="slsum">סה"כ בשורות: ' + slFmt(sum) + ' מתוך ' + slFmt(SL_BUDGET * 100) + ' ₪</div>';
   }
   function slHtml(isOpen, dk) {
     var a = st.sls[dk] || [], m = st.slm[dk] || [], bg = st.slb[dk] || [], n = a.filter(function (x) { return x && x.trim(); }).length, h = '', cents = [];
