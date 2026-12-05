@@ -156,6 +156,12 @@ h1 { font-family: var(--font-display); font-weight: 400; font-size: 1.9rem; marg
 .reason { width: 100%; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-height: 44px; }
 .undorow { display: flex; align-items: center; gap: 10px; padding: 8px 14px 10px; }
 .undo { font-size: .82rem; color: var(--muted); text-decoration: underline; padding: 0; text-align: right; }
+.pyrow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 8px 0; border-top: 1px dashed var(--line); }
+.pyrow .who { flex: 1 1 140px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+.pyrow .pyv { font-size: .88rem; font-variant-numeric: tabular-nums; }
+.pyrow .pyv.owe { color: var(--warn); font-weight: 700; }
+.pyrow .pyv.okd { color: var(--ok, #2e7d32); font-weight: 700; }
+.pyh { margin: 12px 0 2px; font-size: .95rem; }
 .undorow .mby { font-size: .82rem; font-weight: 700; color: #0b2a6f; background: #ffb347; padding: 2px 10px; border-radius: 99px; white-space: nowrap; }
 .sep { border: 0; border-top: 1px solid var(--line); margin: 0; }
 
@@ -668,6 +674,12 @@ h1 { font-family: var(--font-display); font-weight: 400; font-size: 1.9rem; marg
     if (db) return track(db.collection('done').doc(id).update(data).catch(function (e) { writeFail(e); throw e; }));
     var r = st.main[id]; if (r) Object.keys(data).forEach(function (k) { r[k] = data[k]; }); render(); return track(Promise.resolve());
   }
+  // סימון שהקנס (5 ₪) הופקד בפועל בביט: נשמר מי סימן ומתי, ללא קשר למי שהיה אמור להפקיד
+  function toggleDep(id) {
+    var r = st.main[id] || st.extra[id]; if (!r) return;
+    var data = r.dep ? { dep: false, depAt: 0, depBy: '' } : { dep: true, depAt: Date.now(), depBy: st.me || st.login || '' };
+    patch(id, data).then(function () { toast(r.dep ? 'סימון ההפקדה בוטל' : 'סומן כהופקד ✓'); }, function () {});
+  }
   function remove(id) {
     if (db) return track(db.collection('done').doc(id).delete().catch(function (e) { writeFail(e); throw e; }));
     delete st.main[id]; render(); return track(Promise.resolve());
@@ -898,7 +910,7 @@ h1 { font-family: var(--font-display); font-weight: 400; font-size: 1.9rem; marg
     } else if (r && r.status === 'cancelled') {
       icon = '–'; meta = 'בוטלה ללא קנס. סיבה: ' + esc(r.reason) + (r.by ? ' (' + esc(r.by) + ')' : '');
     } else if (r) {
-      icon = NIS; meta = 'לא בוצע. ' + esc(r.payer) + ' ' + g(r.payer, 'מפקיד', 'מפקידה') + ' 5 ' + NIS + ' בקופה';
+      icon = NIS; meta = 'לא בוצע. ' + esc(r.payer) + ' ' + g(r.payer, r.dep ? 'הפקיד' : 'מפקיד', r.dep ? 'הפקידה' : 'מפקידה') + ' 5 ' + NIS + ' בקופה' + (r.dep ? ' · הופקד ✓' : '');
     } else {
       meta = 'התור של <span class="turn">' + badge(who) + esc(who) + '</span>';
     }
@@ -906,7 +918,7 @@ h1 { font-family: var(--font-display); font-weight: 400; font-size: 1.9rem; marg
     var h = '<div class="occ ' + cls + '"><button class="row" data-open="' + id + '" aria-expanded="' + (st.open === id) + '">' +
       '<span class="check" aria-hidden="true">' + icon + '</span><span class="body"><div class="name">' + title + '</div><div class="meta">' + meta + '</div></span>' + dots + '</button>' + (t.id === 'sibus' ? slHtml(st.open === id, k) : '');
     if (r) {
-      h += '<div class="undorow"><button class="undo" data-undo="' + id + '">ביטול הסימון</button>' + (r.mb ? '<span class="mby">סומן ע"י ' + esc(r.mb) + '</span>' : '') + '</div>';
+      h += '<div class="undorow"><button class="undo" data-undo="' + id + '">ביטול הסימון</button>' + (r.status === 'missed' ? '<button class="undo" data-dep="' + id + '">' + (r.dep ? 'בטל סימון הפקדה' : 'סמן כהופקד') + '</button>' : '') + (r.mb ? '<span class="mby">סומן ע"י ' + esc(r.mb) + '</span>' : '') + '</div>';
     } else if (st.open === id) {
       var d = st.draft;
       h += '<div class="panel" data-occ="' + id + '"><div><h3>התור של ' + esc(who) + '. <span class="wb">מי ביצע בפועל?</span></h3><div class="chips">' +
@@ -965,6 +977,31 @@ h1 { font-family: var(--font-display); font-weight: 400; font-size: 1.9rem; marg
     return h;
   }
 
+  // קופה: פירוט לפי מי שהיה משובץ למטלה ולא ביצע אותה ולא הביא מחליף (payer), ורשימת הפקדות שממתינות
+  function depositCard(all) {
+    var per = {}, pend = [];
+    Object.keys(all).forEach(function (id) {
+      var r = all[id]; if (r.status !== 'missed') return;
+      var p = per[r.payer] || (per[r.payer] = { n: 0, dep: 0 }); p.n++; if (r.dep) p.dep++; else pend.push({ id: id, r: r });
+    });
+    var names = NAMES.filter(function (n) { return per[n]; });
+    var h = '<div class="card"><h2>הפקדות לקופה, לפי התורן שלא ביצע</h2>';
+    if (!names.length) return h + '<p class="empty">אין מטלות שלא בוצעו.</p></div>';
+    h += '<p class="empty">החיוב הוא על מי ששובץ למטלה ולא ביצע אותה ולא הביא מחליף, לא על מי שסימן אותה.</p>';
+    names.forEach(function (n) {
+      var p = per[n];
+      h += '<div class="pyrow"><span class="who">' + badge(n) + ' ' + esc(n) + '</span><span class="pyv">' + (p.n === 1 ? 'מטלה אחת' : p.n + ' מטלות') + ' · ' + (p.n * 5) + ' ' + NIS + '</span><span class="pyv ' + (p.n > p.dep ? 'owe' : 'okd') + '">' + (p.n > p.dep ? 'נותר להפקיד ' + ((p.n - p.dep) * 5) + ' ' + NIS : 'הופקד הכול ✓') + '</span></div>';
+    });
+    pend.sort(function (a, b) { return a.r.date < b.r.date ? -1 : 1; });
+    if (pend.length) {
+      h += '<h3 class="pyh">ממתינות להפקדה</h3>';
+      pend.forEach(function (x) {
+        var t = TASKS.filter(function (z) { return z.id === x.r.task; })[0], d = dateFromKey(x.r.date);
+        h += '<div class="pyrow"><span class="who">' + esc(x.r.payer) + ' · ' + esc(t ? t.name : x.r.task) + ' · ' + d.getDate() + '/' + (d.getMonth() + 1) + '</span><button type="button" class="undo" data-dep="' + x.id + '">סמן כהופקד</button></div>';
+      });
+    }
+    return h + '</div>';
+  }
   function renderSummary() {
     var s = key(weekStart(st.offset)), e = key(dayDate(st.offset, 6));
     var counts = {}; NAMES.forEach(function (n) { counts[n] = 0; });
@@ -978,15 +1015,16 @@ h1 { font-family: var(--font-display); font-weight: 400; font-size: 1.9rem; marg
     weekTotal -= cancelledWeek;
     var max = Math.max.apply(null, NAMES.map(function (n) { return counts[n]; }).concat([1]));
 
-    var all = Object.assign({}, st.extra, st.main), kitty = 0, debts = {};
+    var all = Object.assign({}, st.extra, st.main), kitty = 0, depN = 0, debts = {};
     Object.keys(all).forEach(function (id) {
       var r = all[id];
-      if (r.status === 'missed') kitty++;
+      if (r.status === 'missed') { kitty++; if (r.dep) depN += 5; }
       else if (r.status === 'done' && r.instead && !r.repaid) { var k = taskLevel(r) + '|' + r.instead + '|' + r.by; debts[k] = (debts[k] || 0) + 1; }
     });
 
-    var h = '<div class="card kitty"><div class="amt">' + (kitty * 5) + NIS + '</div><div class="kbody"><p><strong>הקופה המשפחתית</strong><br>' + kitty + ' מטלות שלא בוצעו. כשיצטבר סכום נאה, בוחרים יחד פעילות משפחתית.</p><a class="paynow" href="https://www.bitpay.co.il/app/share-info?i=55vP46t9&j=true" target="_blank" rel="noopener">העבר עכשיו</a><p class="paynote">הכסף במסך זה הוא וירטואלי. לחיצה על הכפתור מעבירה כסף בפועל</p></div></div>';
+    var h = '<div class="card kitty"><div class="amt">' + (kitty * 5) + NIS + '</div><div class="kbody"><p><strong>הקופה המשפחתית</strong><br>' + kitty + ' מטלות שלא בוצעו (' + depN + ' ' + NIS + ' סומנו כהופקדו בפועל). כשיצטבר סכום נאה, בוחרים יחד פעילות משפחתית.</p><a class="paynow" href="https://www.bitpay.co.il/app/share-info?i=55vP46t9&j=true" target="_blank" rel="noopener">העבר עכשיו</a><p class="paynote">הכסף במסך זה הוא וירטואלי. לחיצה על הכפתור מעבירה כסף בפועל</p></div></div>';
 
+    h += depositCard(all);
     h += '<div class="card"><h2>מי עשה כמה, בשבוע הזה</h2>' +
       '<p class="empty">' + weekDone + ' מתוך ' + weekTotal + ' ביצועים נרשמו' + (missedWeek ? ', ' + missedWeek + ' לא בוצעו' : '') + (cancelledWeek ? ', ' + cancelledWeek + ' בוטלו' : '') + '.</p>' +
       NAMES.map(function (n) {
@@ -1102,10 +1140,11 @@ h1 { font-family: var(--font-display); font-weight: 400; font-size: 1.9rem; marg
       var diff = Math.round((ws.getTime() - weekStart(0).getTime()) / (7 * 86400000));
       guardFuture(diff, gd.getDay(), function () { st.offset = diff; st.day = gd.getDay(); st.tab = 'day'; st.open = null; render(); }); return;
     }
-    if ((t.dataset.undo || t.dataset.open || t.dataset.do === 'done' || t.dataset.do === 'missed' || t.dataset.do === 'cancel' || t.dataset.settle || t.dataset.unsettle) && !st.me) {
+    if ((t.dataset.undo || t.dataset.dep || t.dataset.open || t.dataset.do === 'done' || t.dataset.do === 'missed' || t.dataset.do === 'cancel' || t.dataset.settle || t.dataset.unsettle) && !st.me) {
       popup('בחר שם משתמש', function () { var ms = document.getElementById('me'); if (ms) { try { ms.scrollIntoView({ block: 'center' }); } catch (e) {} ms.focus(); } });
       return;
     }
+    if (t.dataset.dep) { toggleDep(t.dataset.dep); return; }
     if (t.dataset.undo) { remove(t.dataset.undo); return; }
     if (t.dataset.settle) { settle.apply(null, t.dataset.settle.split('|')); return; }
     if (t.dataset.unsettle) { unsettle.apply(null, t.dataset.unsettle.split('|')); return; }
