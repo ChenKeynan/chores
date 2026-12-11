@@ -825,7 +825,10 @@ h1 { font-family: var(--font-display); font-weight: 400; font-size: 1.9rem; marg
     save(id, data).then(function () { toast(data.instead ? 'נרשם. ' + data.instead + ' ' + g(data.instead, 'חייב', 'חייבת') + ' ל' + data.by + ' החלפה' : 'נרשם. כל הכבוד ' + data.by); }, function () {});
   }
   function markMissed(id, o, dateKey) {
-    var data = { date: dateKey, task: o.t.id, slot: o.slot, status: 'missed', payer: assignee(o.t, dateFromKey(dateKey), o.slot), ts: Date.now(), flag: true };
+    var who = assignee(o.t, dateFromKey(dateKey), o.slot), sub = st.draft.sub;
+    var payer = (sub && sub !== who) ? sub : who;
+    var data = { date: dateKey, task: o.t.id, slot: o.slot, status: 'missed', payer: payer, ts: Date.now(), flag: true };
+    if (payer !== who) data.subFor = who;
     st.open = null; st.draft = {};
     save(id, data).then(function () { toast('5 ₪ נוספו לקופה, ' + data.payer + ' ' + g(data.payer, 'מפקיד', 'מפקידה') + ' בביט'); }, function () {});
   }
@@ -910,7 +913,7 @@ h1 { font-family: var(--font-display); font-weight: 400; font-size: 1.9rem; marg
     } else if (r && r.status === 'cancelled') {
       icon = '–'; meta = 'בוטלה ללא קנס. סיבה: ' + esc(r.reason) + (r.by ? ' (' + esc(r.by) + ')' : '');
     } else if (r) {
-      icon = NIS; meta = 'לא בוצע. ' + esc(r.payer) + ' ' + g(r.payer, r.dep ? 'הפקיד' : 'מפקיד', r.dep ? 'הפקידה' : 'מפקידה') + ' 5 ' + NIS + ' בקופה' + (r.dep ? ' · הופקד ✓' : '');
+      icon = NIS; meta = 'לא בוצע. ' + esc(r.payer) + ' ' + g(r.payer, r.dep ? 'הפקיד' : 'מפקיד', r.dep ? 'הפקידה' : 'מפקידה') + ' 5 ' + NIS + ' בקופה' + (r.subFor ? ' · ' + g(r.payer, 'החליף', 'החליפה') + ' את ' + esc(r.subFor) + ' ולא ביצע' : '') + (r.dep ? ' · הופקד ✓' : '');
     } else {
       meta = 'התור של <span class="turn">' + badge(who) + esc(who) + '</span>';
     }
@@ -920,7 +923,7 @@ h1 { font-family: var(--font-display); font-weight: 400; font-size: 1.9rem; marg
     if (r) {
       h += '<div class="undorow"><button class="undo" data-undo="' + id + '">ביטול הסימון</button>' + (r.status === 'missed' ? '<button class="undo" data-dep="' + id + '">' + (r.dep ? 'בטל סימון הפקדה' : 'סמן כהופקד') + '</button>' : '') + (r.mb ? '<span class="mby">סומן ע"י ' + esc(r.mb) + '</span>' : '') + '</div>';
     } else if (st.open === id) {
-      var d = st.draft;
+      var d = st.draft, payerNow = (d.sub && d.sub !== who) ? d.sub : who;
       h += '<div class="panel" data-occ="' + id + '"><div><h3>התור של ' + esc(who) + '. <span class="wb">מי ביצע בפועל?</span></h3><div class="chips">' +
         chipsFor(t, 'by', d.by) + '</div>' +
         (d.by && d.by !== who ? '<p class="meta">' + esc(who) + ' יחזיר/ה ל' + esc(d.by) + ' החלפה.</p>' : '') + '</div>' +
@@ -928,8 +931,9 @@ h1 { font-family: var(--font-display); font-weight: 400; font-size: 1.9rem; marg
         '<hr class="sep"><div><h3><span class="wb">אין צורך במטלה היום?</span> ביטול ללא קנס, בהזנת סיבה מוצדקת</h3>' +
         '<input class="reason" id="reason" type="text" maxlength="120" placeholder="למשל: אין כלים בכיור, כולם בחופשה" value="' + esc(d.reason || '') + '"></div>' +
         '<div class="actions"><button class="btn ghost" id="cancelBtn" data-do="cancel" ' + ((d.reason || '').trim().length >= 3 ? '' : 'disabled') + '>בטל מטלה</button></div>' +
-        '<hr class="sep"><div><h3><span class="wb">לא בוצעה ואין מחליף?</span></h3></div>' +
-        '<div class="actions"><button class="btn alt" data-do="missed">' + esc(who) + ' ' + g(who, 'מפקיד', 'מפקידה') + ' 5 ' + NIS + ' לקופה</button><button class="btn ghost" data-do="close">סגור</button></div></div>';
+        '<hr class="sep"><div><h3><span class="wb">לא בוצעה?</span> אם מישהו החליף ולא ביצע, סמנו אותו. הוא יפקיד ולא מי שהיה בתור</h3><div class="chips">' +
+        NAMES.filter(function (n) { return n !== who; }).map(function (n) { return chip(n, 'sub', d.sub === n); }).join('') + '</div></div>' +
+        '<div class="actions"><button class="btn alt" data-do="missed">' + esc(payerNow) + ' ' + g(payerNow, 'מפקיד', 'מפקידה') + ' 5 ' + NIS + ' לקופה</button><button class="btn ghost" data-do="close">סגור</button></div></div>';
     }
     return h + '</div>';
   }
@@ -1149,7 +1153,7 @@ h1 { font-family: var(--font-display); font-weight: 400; font-size: 1.9rem; marg
     if (t.dataset.settle) { settle.apply(null, t.dataset.settle.split('|')); return; }
     if (t.dataset.unsettle) { unsettle.apply(null, t.dataset.unsettle.split('|')); return; }
     if (t.dataset.open) { st.open = st.open === t.dataset.open ? null : t.dataset.open; st.draft = {}; delete st.slo[key(dayDate(st.offset, st.day))]; render(); return; }
-    if (t.dataset.set) { st.draft[t.dataset.set] = t.dataset.v; var p = t.closest('.panel'); if (p) { var oc = p.closest('.occ'); oc.outerHTML = renderOcc(findOcc(p.dataset.occ), key(dayDate(st.offset, st.day))); } return; }
+    if (t.dataset.set) { if (t.dataset.set === 'sub' && st.draft.sub === t.dataset.v) delete st.draft.sub; else st.draft[t.dataset.set] = t.dataset.v; var p = t.closest('.panel'); if (p) { var oc = p.closest('.occ'); oc.outerHTML = renderOcc(findOcc(p.dataset.occ), key(dayDate(st.offset, st.day))); } return; }
     if (t.dataset.do === 'close') { st.open = null; st.draft = {}; render(); return; }
     if (t.dataset.do === 'done') { var p = t.closest('.panel'); if (p) markDone(p.dataset.occ, findOcc(p.dataset.occ), key(dayDate(st.offset, st.day))); return; }
     if (t.dataset.do === 'missed') { var p = t.closest('.panel'); if (p) markMissed(p.dataset.occ, findOcc(p.dataset.occ), key(dayDate(st.offset, st.day))); return; }
