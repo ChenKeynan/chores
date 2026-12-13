@@ -761,7 +761,8 @@ h1 { font-family: var(--font-display); font-weight: 400; font-size: 1.9rem; marg
     document.body.appendChild(ov);
   }
   // ---------- פרסים: אלופי המשימות ועלוקת השבוע ----------
-  var PRIZE_TEST = true;   // בדיקה: מקפיץ את כל 5 ההודעות בכל פתיחה. אחרי הבדיקה משנים ל-false והן יקפצו רק בימי חמישי (ובסוף החודש)
+  var PRIZE_TEST = false;   // true = בדיקה: ההודעות הפעילות קופצות בכל פתיחה. false = קופצות רק בימי חמישי
+  var PRIZE_ON = { easy: false, mid: false, hard: false, month: false, leech: true };   // הקפאה: false = ההודעה מוקפאת (הקוד נשאר, אפשר להחזיר ל-true)
   var PRIZE_ASSETS = { easy: 'placidplace-stars-13395.gif', mid: 'placidplace-decorative-10389.gif', hard: 'placidplace-colourful-13440.gif', month: 'placidplace-stars-13396.gif', leech: 'leech.png' };
   function joinNames(a) { return a.length < 2 ? a[0] : a.slice(0, -1).join(', ') + ' ו' + a[a.length - 1]; }
   function doneCounts(from, to, lvl) {
@@ -794,7 +795,7 @@ h1 { font-family: var(--font-display); font-weight: 400; font-size: 1.9rem; marg
     var f = names.every(function (n) { return g(n, false, true); }), one = names.length === 1;
     var who = one ? (f ? 'אלופת' : 'אלוף') : (f ? 'אלופות' : 'אלופי');
     var what = { easy: 'המשימות הקלות', mid: 'המשימות הבינוניות', hard: 'המשימות הקשות' }[kind];
-    var title = kind === 'leech' ? 'עלוקת השבוע'
+    var title = kind === 'leech' ? (one ? 'עלוקת השבוע' : 'עלוקות השבוע')
       : kind === 'month' ? who + ' המשימות ' + (one ? (f ? 'החודשית' : 'החודשי') : (f ? 'החודשיות' : 'החודשיים'))
       : who + ' ' + what;
     return {
@@ -825,14 +826,14 @@ h1 { font-family: var(--font-display); font-weight: 400; font-size: 1.9rem; marg
   // אילו הודעות פרסים צריכות לקפוץ עכשיו: כל יום חמישי 10:00 עד 20:00 אחת לשעתיים (קופצות הודעות שהזמן שלהן הגיע ועדיין לא נראו),
   // והודעת אלוף החודש ביום האחרון של החודש
   function prizeQueue(now) {
-    if (PRIZE_TEST) return ['easy', 'mid', 'hard', 'month', 'leech'].map(function (k) { return { k: k, id: '' }; });
+    if (PRIZE_TEST) return ['easy', 'mid', 'hard', 'month', 'leech'].filter(function (k) { return PRIZE_ON[k]; }).map(function (k) { return { k: k, id: '' }; });
     var thu = now.getDay() === 4, last = now.getDate() === new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate(), list = [];
     if (thu) list.push({ k: 'easy', h: 10 }, { k: 'mid', h: 12 }, { k: 'hard', h: 14 });
     if (last) list.push({ k: 'month', h: thu ? 16 : 10 });
-    if (thu) list.push({ k: 'leech', h: 18 });
+    if (thu) list.push({ k: 'leech', h: 14 });
     var seen = []; try { seen = JSON.parse(localStorage.getItem('chores.prizes') || '[]'); } catch (e) {}
     var hr = now.getHours() + now.getMinutes() / 60, dk = key(now);
-    return list.filter(function (it) { it.id = dk + '|' + it.k; return hr >= it.h && seen.indexOf(it.id) < 0; });
+    return list.filter(function (it) { it.id = dk + '|' + it.k; return PRIZE_ON[it.k] && hr >= it.h && seen.indexOf(it.id) < 0; });
   }
   function markPrizeSeen(id) {
     if (!id) return;
